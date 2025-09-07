@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { FiArrowLeft, FiArrowRight } from "react-icons/fi";
 import {
   PieChart,
   Pie,
@@ -15,7 +16,6 @@ import {
 export default function Dashboard({ transactions }) {
   const [currentChart, setCurrentChart] = useState(0);
 
-  // Totals
   let totalIncome = 0;
   let totalExpense = 0;
   const expenses = {};
@@ -34,7 +34,6 @@ export default function Dashboard({ transactions }) {
 
   const balance = totalIncome - totalExpense;
 
-  // Chart data
   const expenseData = Object.keys(expenses).map((cat) => ({
     name: cat,
     value: expenses[cat],
@@ -58,7 +57,6 @@ export default function Dashboard({ transactions }) {
 
   const pieColors = ["#8884d8", "#82ca9d", "#ffc658", "#ff7f50", "#8dd1e1"];
 
-  // Chart slides
   const charts = [
     {
       title: "Expense Breakdown",
@@ -80,11 +78,14 @@ export default function Dashboard({ transactions }) {
                   />
                 ))}
               </Pie>
-              <Tooltip />
+              <Tooltip
+                contentStyle={{ backgroundColor: "#1f2937", border: "none" }}
+                itemStyle={{ color: "#f9fafb" }}
+              />
             </PieChart>
           </ResponsiveContainer>
         ) : (
-          <p className="text-gray-500 mt-4">No expenses yet.</p>
+          <p className="text-gray-400 mt-4">No expenses yet.</p>
         ),
     },
     {
@@ -107,11 +108,14 @@ export default function Dashboard({ transactions }) {
                   />
                 ))}
               </Pie>
-              <Tooltip />
+              <Tooltip
+                contentStyle={{ backgroundColor: "#1f2937", border: "none" }}
+                itemStyle={{ color: "#f9fafb" }}
+              />
             </PieChart>
           </ResponsiveContainer>
         ) : (
-          <p className="text-gray-500 mt-4">No incomes yet.</p>
+          <p className="text-gray-400 mt-4">No incomes yet.</p>
         ),
     },
     {
@@ -120,83 +124,66 @@ export default function Dashboard({ transactions }) {
         barData.length > 0 ? (
           <ResponsiveContainer width="100%" height={300}>
             <BarChart data={barData}>
-              <XAxis dataKey="month" />
-              <YAxis />
-              <Tooltip />
-              <Legend />
+              <XAxis dataKey="month" stroke="#d1d5db" />
+              <YAxis stroke="#d1d5db" />
+              <Tooltip
+                contentStyle={{ backgroundColor: "#1f2937", border: "none" }}
+                itemStyle={{ color: "#f9fafb" }}
+              />
+              <Legend wrapperStyle={{ color: "#f9fafb" }} />
               <Bar dataKey="income" fill="#82ca9d" />
               <Bar dataKey="expense" fill="#ff7f50" />
             </BarChart>
           </ResponsiveContainer>
         ) : (
-          <p className="text-gray-500 mt-4 text-center">
-            No transactions yet.
-          </p>
+          <p className="text-gray-400 mt-4 text-center">No transactions yet.</p>
         ),
     },
   ];
 
-  const nextChart = () =>
-    setCurrentChart((prev) => (prev + 1) % charts.length);
+  const nextChart = () => setCurrentChart((prev) => (prev + 1) % charts.length);
   const prevChart = () =>
-    setCurrentChart((prev) =>
-      prev === 0 ? charts.length - 1 : prev - 1
-    );
+    setCurrentChart((prev) => (prev === 0 ? charts.length - 1 : prev - 1));
 
   return (
-    <div className="bg-white rounded-2xl shadow-lg p-6 flex flex-col lg:flex-row gap-6">
-
- {/* Chart (right on large, bottom on small) */}
-
-       <div className="flex-1 flex flex-col items-center">
-        <h3 className="text-lg font-medium mb-2">
+    <div className="bg-gray-800 rounded-2xl shadow-lg p-6 flex flex-col lg:flex-row gap-6">
+      {/* Charts */}
+      <div className="flex-1 flex flex-col items-center">
+        <h3 className="text-lg font-medium mb-2 text-gray-200">
           {charts[currentChart].title}
         </h3>
         <div className="relative w-full flex items-center justify-center">
-          {/* Prev button */}
           <button
             onClick={prevChart}
-            className="absolute left-0 bg-gray-200 hover:bg-gray-300 p-2 rounded-full shadow"
+            className="absolute left-0 bg-gray-700 hover:bg-gray-600 p-2 rounded-full shadow"
           >
-            ◀
+            <FiArrowLeft className="w-6 h-6 text-gray-200" />
           </button>
-
-          {/* Chart */}
           <div className="w-full">{charts[currentChart].content}</div>
-
-          {/* Next button */}
           <button
             onClick={nextChart}
-            className="absolute right-0 bg-gray-200 hover:bg-gray-300 p-2 rounded-full shadow"
+            className="absolute right-0 bg-gray-700 hover:bg-gray-600 p-2 rounded-full shadow"
           >
-            ▶
+            <FiArrowRight className="w-6 h-6 text-gray-200" />
           </button>
         </div>
       </div>
 
-
-
-
-      {/* Summary (left on large, top on small) */}
-
-
+      {/* Summary */}
       <div className="flex flex-col gap-4 w-full lg:w-1/3">
-        <div className="bg-green-100 p-4 rounded-2xl shadow-md text-center">
-          <h4 className="text-sm font-medium text-gray-600">Total Income</h4>
-          <p className="text-xl font-bold text-green-700">₹{totalIncome}</p>
+        <div className="bg-gray-700 p-4 rounded-2xl shadow-md text-center">
+          <h4 className="text-sm font-medium text-gray-200">Total Income</h4>
+          <p className="text-xl font-bold text-green-400">₹{totalIncome}</p>
         </div>
-        <div className="bg-red-100 p-4 rounded-2xl shadow-md text-center">
-          <h4 className="text-sm font-medium text-gray-600">Total Expense</h4>
-          <p className="text-xl font-bold text-red-700">₹{totalExpense}</p>
+        <div className="bg-gray-700 p-4 rounded-2xl shadow-md text-center">
+          <h4 className="text-sm font-medium text-gray-200">Total Expense</h4>
+          <p className="text-xl font-bold text-red-400">₹{totalExpense}</p>
         </div>
-        <div className="bg-indigo-100 p-4 rounded-2xl shadow-md text-center">
-          <h4 className="text-sm font-medium text-gray-600">Balance</h4>
-          <p className="text-xl font-bold text-indigo-700">₹{balance}</p>
+        <div className="bg-gray-700 p-4 rounded-2xl shadow-md text-center">
+          <h4 className="text-sm font-medium text-gray-200">Balance</h4>
+          <p className="text-xl font-bold text-indigo-400">₹{balance}</p>
         </div>
       </div>
-
-     
-     
     </div>
   );
 }
