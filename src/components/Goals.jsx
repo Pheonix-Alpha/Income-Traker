@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { supabase } from "../SuperbaseClient";
 import { FiArrowLeft, FiArrowRight } from "react-icons/fi";
+ import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from "recharts";
 import {
   FaPiggyBank,
   FaPlane,
@@ -13,15 +14,7 @@ import {
   FaCapsules,
   FaGlassCheers,
 } from "react-icons/fa";
-import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  Tooltip,
-  ResponsiveContainer,
-  CartesianGrid,
-} from "recharts";
+
 
 const ICONS = {
   FaPiggyBank,
@@ -66,6 +59,10 @@ export default function Goals() {
   const [transactions, setTransactions] = useState([]);
   const [openMenu, setOpenMenu] = useState(null);
   const [user, setUser] = useState(null);
+  const totalTarget = goals.reduce((sum, g) => sum + g.target, 0);
+const totalSaved = goals.reduce((sum, g) => sum + g.saved, 0);
+const overallPercent = totalTarget ? Math.round((totalSaved / totalTarget) * 100) : 0;
+
 
   // 🔹 Get logged-in user
   useEffect(() => {
@@ -144,48 +141,64 @@ export default function Goals() {
     if (!error) fetchGoals();
   }
 
-  async function addSavings(goalId, currentSaved) {
-    const amount = prompt("Enter amount to add:");
-    if (!amount) return;
-    const newSaved = currentSaved + Number(amount);
+async function addSavings(goalId, currentSaved, target) {
+  const amount = prompt("Enter amount to add:");
+  if (!amount) return;
 
-    const { error } = await supabase
-      .from("goals")
-      .update({ saved: newSaved })
-      .eq("id", goalId)
-      .eq("user_id", user.id); // ✅ secure update
-    if (!error) fetchGoals();
+  // Ensure the new saved amount doesn't exceed the goal's target
+  let newSaved = currentSaved + Number(amount);
+  if (newSaved > target) newSaved = target;
+
+  const { error } = await supabase
+    .from("goals")
+    .update({ saved: newSaved })
+    .eq("id", goalId)
+    .eq("user_id", user.id);
+
+  if (!error) fetchGoals();
+}
+
+
+
+const insights = goals.map((goal) => {
+  const percent = Math.round((goal.saved / goal.target) * 100);
+
+  // Calculate monthly net savings
+  const monthlyTotals = {};
+  transactions.forEach((t) => {
+    if (t.type === "income" || t.type === "expense") {
+      const month = new Date(t.date).toISOString().slice(0, 7);
+      if (!monthlyTotals[month]) monthlyTotals[month] = 0;
+      monthlyTotals[month] += t.type === "income" ? t.amount : -t.amount;
+    }
+  });
+
+  const months = Object.keys(monthlyTotals).sort();
+  const recentMonths = months.slice(-6);
+
+  let totalWeighted = 0;
+  let totalWeight = 0;
+  recentMonths.forEach((m, idx) => {
+    const weight = idx + 1;
+    totalWeighted += monthlyTotals[m] * weight;
+    totalWeight += weight;
+  });
+
+  const avgMonthlySavings = totalWeight > 0 ? totalWeighted / totalWeight : 0;
+  const remaining = goal.target - goal.saved;
+
+  let prediction = "N/A";
+  if (avgMonthlySavings <= 0) prediction = "Goal at risk";
+  else if (remaining <= avgMonthlySavings) prediction = "< 1 month";
+  else {
+    const monthsLeft = Math.ceil(remaining / avgMonthlySavings);
+    prediction = `${monthsLeft} month${monthsLeft > 1 ? "s" : ""}`;
   }
 
-  const insights = goals.map((goal) => {
-    const percent = Math.round((goal.saved / goal.target) * 100);
+  return { ...goal, percent, prediction };
+});
 
-    // 🔹 Use transaction history for better monthly savings prediction
-    const monthlyTotals = {};
-    transactions.forEach((t) => {
-      if (t.type === "income" || t.type === "expense") {
-        const month = new Date(t.date).toISOString().slice(0, 7); // YYYY-MM
-        if (!monthlyTotals[month]) monthlyTotals[month] = 0;
-        monthlyTotals[month] += t.type === "income" ? t.amount : -t.amount;
-      }
-    });
 
-    const months = Object.keys(monthlyTotals).sort();
-    const recentMonths = months.slice(-6); // last 6 months
-    const avgMonthlySavings =
-      recentMonths.length > 0
-        ? recentMonths.reduce((sum, m) => sum + monthlyTotals[m], 0) /
-          recentMonths.length
-        : 0;
-
-    let prediction = "N/A";
-    if (avgMonthlySavings > 0) {
-      const monthsLeft = Math.ceil((goal.target - goal.saved) / avgMonthlySavings);
-      prediction = `${monthsLeft} months`;
-    }
-
-    return { ...goal, percent, prediction };
-  });
 
   const categoryTotals = {};
   transactions.forEach((t) => {
@@ -203,6 +216,37 @@ export default function Goals() {
   const prev = () => {
     if (currentIndex > 0) setCurrentIndex(currentIndex - 1);
   };
+
+  const totalRemaining = goals.reduce((sum, g) => sum + Math.max(g.target - g.saved, 0), 0);
+
+let overallPrediction = "N/A";
+if (totalRemaining > 0 && totalSaved > 0) {
+  const monthlyTotals = {};
+  transactions.forEach((t) => {
+    if (t.type === "income" || t.type === "expense") {
+      const month = new Date(t.date).toISOString().slice(0, 7);
+      if (!monthlyTotals[month]) monthlyTotals[month] = 0;
+      monthlyTotals[month] += t.type === "income" ? t.amount : -t.amount;
+    }
+  });
+
+  const months = Object.keys(monthlyTotals).sort().slice(-6);
+  let totalWeighted = 0, totalWeight = 0;
+  months.forEach((m, idx) => {
+    const weight = idx + 1;
+    totalWeighted += monthlyTotals[m] * weight;
+    totalWeight += weight;
+  });
+  const avgMonthlyTotal = totalWeight > 0 ? totalWeighted / totalWeight : 0;
+
+  if (avgMonthlyTotal <= 0) overallPrediction = "Goal at risk";
+  else if (totalRemaining <= avgMonthlyTotal) overallPrediction = "< 1 month";
+  else {
+    const monthsLeft = Math.ceil(totalRemaining / avgMonthlyTotal);
+    overallPrediction = `${monthsLeft} month${monthsLeft > 1 ? "s" : ""}`;
+  }
+}
+
 
   return (
     <div className="bg-gray-900 rounded-2xl shadow-lg p-6 space-y-6 text-gray-200">
@@ -257,12 +301,13 @@ export default function Goals() {
                     </button>
                     {openMenu === goal.id && (
                       <div className="absolute right-0 mt-1 bg-gray-800 shadow-md rounded-lg w-32 z-20 text-gray-200">
-                        <button
-                          onClick={() => addSavings(goal.id, goal.saved)}
-                          className="block w-full text-left px-3 py-1 text-sm hover:bg-gray-700"
-                        >
-                          Add Savings
-                        </button>
+                       <button
+  onClick={() => addSavings(goal.id, goal.saved, goal.target)}
+  className="block w-full text-left px-3 py-1 text-sm hover:bg-gray-700"
+>
+  Add Savings
+</button>
+
                         <button
                           onClick={() => editGoal(goal)}
                           className="block w-full text-left px-3 py-1 text-sm hover:bg-gray-700"
@@ -316,39 +361,99 @@ export default function Goals() {
           </button>
         )}
       </div>
+<div className="bg-gray-800 p-4 rounded-xl shadow flex flex-col space-y-3">
+  <h3 className="text-lg font-semibold">Overall Goal Completion</h3>
 
-      {/* Insights Section */}
-      <div className="bg-gray-800 p-4 rounded-xl shadow space-y-3">
-        <h3 className="text-lg font-semibold">Insights</h3>
-        <h4 className="text-sm font-medium text-gray-300 mb-2">
-          Top Spending Categories
-        </h4>
-        {topCategories.length === 0 ? (
-          <p className="text-gray-400 text-sm">No spending data yet</p>
-        ) : (
-          <ResponsiveContainer width="100%" height={200}>
-            <BarChart
-              data={topCategories.map(([cat, amount]) => ({
-                name: cat,
-                value: amount,
-              }))}
-              margin={{ top: 10, right: 0, left: 0, bottom: 10 }}
-            >
-              <CartesianGrid strokeDasharray="3 3" stroke="#4b5563" />
-              <XAxis dataKey="name" stroke="#d1d5db" />
-              <YAxis stroke="#d1d5db" />
-              <Tooltip
-                formatter={(value) => `₹${value}`}
-                contentStyle={{
-                  backgroundColor: "#1f2937",
-                  color: "#f3f4f6",
-                }}
-              />
-              <Bar dataKey="value" fill="#4f46e5" radius={[4, 4, 0, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
-        )}
-      </div>
+  {/* Progress Bar */}
+  <p className="text-sm text-gray-400">
+    Saved ₹{totalSaved} of ₹{totalTarget}
+  </p>
+  <div className="w-full bg-gray-700 h-4 rounded-full">
+    <div
+      className={`h-4 rounded-full ${
+        overallPercent < 50
+          ? "bg-red-500"
+          : overallPercent < 80
+          ? "bg-yellow-500"
+          : "bg-green-500"
+      }`}
+      style={{ width: `${overallPercent}%` }}
+    />
+  </div>
+  <p className="text-sm text-gray-400 mt-2">
+  Predicted Completion: <span className="text-indigo-400">{overallPrediction}</span>
+</p>
+
+
+  {/* Mini Stats */}
+  <div className="grid grid-cols-3 gap-4 text-center mt-3">
+    <div>
+      <p className="text-xs text-gray-400">Completed</p>
+      <p className="font-semibold text-green-400">
+        {goals.filter((g) => g.saved >= g.target).length}
+      </p>
+    </div>
+    <div>
+      <p className="text-xs text-gray-400">In Progress</p>
+      <p className="font-semibold text-yellow-400">
+        {goals.filter((g) => g.saved < g.target).length}
+      </p>
+    </div>
+    <div>
+      <p className="text-xs text-gray-400">Top Goal</p>
+      <p className="font-semibold text-blue-400">
+        {goals.length > 0
+          ? goals.reduce((max, g) => (g.saved > max.saved ? g : max), goals[0]).title
+          : "N/A"}
+      </p>
+    </div>
+  </div>
+</div>
+
+
+
+
+    
+
+
+<div className="bg-gray-800 p-4 rounded-xl shadow space-y-3">
+  <h3 className="text-lg font-semibold">Insights</h3>
+  <h4 className="text-sm font-medium text-gray-300 mb-2">
+    Top Spending Categories
+  </h4>
+
+  {topCategories.length === 0 ? (
+    <p className="text-gray-400 text-sm">No spending data yet</p>
+  ) : (
+    <ResponsiveContainer width="100%" height={250}>
+  <PieChart>
+    <Pie
+      data={topCategories.map(([cat, amount]) => ({ name: cat, value: amount }))}
+      dataKey="value"
+      nameKey="name"
+      cx="50%"
+      cy="50%"
+      outerRadius={80}
+      fill="#8884d8"
+      label={({ name, percent }) => `${name}: ${(percent * 100).toFixed(0)}%`}
+    >
+      {topCategories.map(([_, amount], index) => (
+        <Cell
+          key={`cell-${index}`}
+          fill={["#4f46e5", "#6366f1", "#818cf8"][index % 3]}
+        />
+      ))}
+    </Pie>
+    <Tooltip
+      formatter={(value) => `₹${value}`}
+      contentStyle={{ backgroundColor: "#1f2937", color: "#f3f4f6" }}
+    />
+  </PieChart>
+</ResponsiveContainer>
+
+  )}
+</div>
+
     </div>
   );
 }

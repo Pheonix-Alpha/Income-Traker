@@ -4,57 +4,49 @@ import Transactions from "../components/Transactions";
 import Dashboard from "../components/Dashboard";
 import Goals from "../components/Goals";
 
-export default function Home({ onLogout }) {
-  const [transactions, setTransactions] = useState([]);
+export default function Home({ user, onLogout }) {
   const [showMenu, setShowMenu] = useState(false);
-  const [user, setUser] = useState(null);
 
+  // Close dropdown when clicking outside
   useEffect(() => {
-    async function fetchUser() {
-      const { data: { user }, error } = await supabase.auth.getUser();
-      if (error) console.error(error);
-      else setUser(user);
-    }
-    fetchUser();
+    const handleClickOutside = (e) => {
+      if (!e.target.closest(".user-menu")) setShowMenu(false);
+    };
+    document.addEventListener("click", handleClickOutside);
+    return () => document.removeEventListener("click", handleClickOutside);
   }, []);
 
-  const getInitials = (user) => {
-    if (!user) return "U";
-    const name = user.user_metadata?.full_name || user.email || "U";
+  // Get user initials for avatar
+  const getInitials = () => {
+    const u = user || { user_metadata: {}, email: "U" };
+    const name = u.user_metadata.full_name || u.email;
     const parts = name.split(" ");
-    if (parts.length === 1) return parts[0][0].toUpperCase();
-    return (parts[0][0] + parts[1][0]).toUpperCase();
+    return parts.length === 1
+      ? parts[0][0].toUpperCase()
+      : (parts[0][0] + parts[1][0]).toUpperCase();
   };
-
-  async function logout() {
-    await supabase.auth.signOut();
-    onLogout();
-  }
 
   return (
     <div className="min-h-screen bg-gray-900 text-gray-200 p-1 sm:p-1">
       {/* Header */}
-      <div className="flex justify-between items-center mb-8 top-0 z-50 
-                      bg-gray-800 text-white rounded-2xl px-6 py-4 shadow-lg">
+      <div className="flex justify-between items-center mb-8 top-0 z-50 bg-gray-800 text-white rounded-2xl px-6 py-4 shadow-lg">
         <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
           Finance Dashboard
         </h1>
 
         {/* User Profile */}
-        <div className="relative">
+        <div className="relative user-menu">
           <button
             onClick={() => setShowMenu(!showMenu)}
-            className="w-10 h-10 rounded-full bg-gradient-to-r from-indigo-400 to-blue-400 
-                       text-white font-bold flex items-center justify-center shadow-md 
-                       hover:scale-105 transition-all"
+            className="w-10 h-10 rounded-full bg-gradient-to-r from-indigo-400 to-blue-400 text-white font-bold flex items-center justify-center shadow-md hover:scale-105 transition-all"
           >
-            {getInitials(user)}
+            {getInitials()}
           </button>
 
           {showMenu && (
             <div className="absolute right-0 mt-2 w-40 bg-gray-800 text-gray-200 rounded-xl shadow-lg py-2 z-50 animate-fadeIn border border-gray-700">
               <button
-                onClick={logout}
+                onClick={onLogout}
                 className="block w-full text-left px-4 py-2 hover:bg-gray-700 rounded-lg transition"
               >
                 Logout
@@ -70,7 +62,7 @@ export default function Home({ onLogout }) {
         <div className="flex flex-col gap-6">
           {/* Dashboard Summary */}
           <div className="bg-gray-800 rounded-2xl shadow-lg border border-gray-700 hover:shadow-xl transition-all">
-            <Dashboard transactions={transactions} summaryOnly darkMode />
+            <Dashboard user={user} />
           </div>
 
           {/* Transactions */}
@@ -78,7 +70,9 @@ export default function Home({ onLogout }) {
             <div className="px-6 pt-4 text-lg font-semibold text-gray-200 border-b border-gray-700">
               Transactions
             </div>
-            <Transactions onData={setTransactions} darkMode />
+           <Transactions user={user} darkMode onData={(data) => console.log("Transactions:", data)} />
+
+
           </div>
         </div>
 

@@ -8,27 +8,33 @@ export default function App() {
   const [session, setSession] = useState(null);
 
   useEffect(() => {
-    // check session on load
+    // Check session on load
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
     });
 
-    // listen for login/logout changes
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      (_event, session) => {
-        setSession(session);
-      }
-    );
+    // Listen for auth changes
+    const subscription = supabase.auth.onAuthStateChange((_event, session) => {
+      setSession(session);
+    });
 
-    return () => subscription.unsubscribe();
+    return () => {
+      if (subscription && typeof subscription.unsubscribe === "function") {
+        subscription.unsubscribe();
+      }
+    };
   }, []);
 
   return (
     <div>
-      {session ? (
-        <Home onLogout={() => setSession(null)} />
+      {session?.user ? (
+        // ✅ Pass user directly to Home
+        <Home user={session.user} onLogout={async () => {
+          await supabase.auth.signOut();
+          setSession(null);
+        }} />
       ) : (
-        <Auth onAuth={(user) => setSession({ user })} />
+        <Auth onAuth={(session) => setSession(session)} />
       )}
     </div>
   );
